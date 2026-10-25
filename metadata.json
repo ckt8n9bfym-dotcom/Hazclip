@@ -1,0 +1,6 @@
+{
+  "name": "ClipFlow AI",
+  "description": "Free, watermark-free AI video repurposing platform to turn long-form videos into viral 9:16 short clips with smart face-tracking and dynamic captions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
