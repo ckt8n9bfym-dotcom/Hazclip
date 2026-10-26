@@ -15,6 +15,7 @@ import {
   CaptionStyleConfig,
   BrandingConfig,
 } from './utils/clipEngine';
+import { Sparkles, Youtube, CheckCircle2, AlertCircle } from 'lucide-react';
 
 function AppContent() {
   const { user, isAuthenticated, saveUserClip } = useAuth();
@@ -28,11 +29,21 @@ function AppContent() {
   // Currently selected clip in the editor
   const [selectedClip, setSelectedClip] = useState<ClipSegment>(SAMPLE_PROJECTS[0].clips[0]);
 
-  // Processing state for simulated or real video ingestion
+  // Processing state for real or simulated video ingestion
   const [isProcessing, setIsProcessing] = useState(false);
   const [processingStep, setProcessingStep] = useState(1);
   const [processingProgress, setProcessingProgress] = useState(0);
   const [processingMessage, setProcessingMessage] = useState('');
+  const [processingTitle, setProcessingTitle] = useState('');
+  const [processingChannel, setProcessingChannel] = useState('');
+  const [processingThumbnail, setProcessingThumbnail] = useState('');
+  const [isRealYouTubeProcessing, setIsRealYouTubeProcessing] = useState(false);
+
+  // Success / Notice Banner
+  const [notification, setNotification] = useState<{
+    type: 'success' | 'error' | 'info';
+    message: string;
+  } | null>(null);
 
   // Modals state
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
@@ -48,8 +59,15 @@ function AppContent() {
   // Ingestion Hub view toggle inside dashboard
   const [showIngestionForm, setShowIngestionForm] = useState(false);
 
-  // Start processing simulation when uploading file or pasting URL
-  const handleStartProcessing = (source: {
+  const showNotification = (type: 'success' | 'error' | 'info', message: string) => {
+    setNotification({ type, message });
+    setTimeout(() => {
+      setNotification(null);
+    }, 6000);
+  };
+
+  // Start processing: Real YouTube fetch or uploaded file
+  const handleStartProcessing = async (source: {
     type: 'upload' | 'youtube' | 'preset';
     title: string;
     url?: string;
@@ -58,10 +76,109 @@ function AppContent() {
   }) => {
     setIsProcessing(true);
     setProcessingStep(1);
-    setProcessingProgress(5);
+    setProcessingProgress(8);
+
+    if (source.type === 'youtube' && source.url) {
+      setIsRealYouTubeProcessing(true);
+      setProcessingTitle('Resolving YouTube Stream...');
+      setProcessingChannel('Connecting to YouTube API...');
+      setProcessingThumbnail('');
+      setProcessingMessage('Fetching YouTube metadata, author details, and 48kHz audio track...');
+
+      let progressTimer: NodeJS.Timeout | null = null;
+      let currentProg = 8;
+
+      progressTimer = setInterval(() => {
+        currentProg += Math.floor(Math.random() * 4) + 2;
+        if (currentProg > 92) currentProg = 92;
+        setProcessingProgress(currentProg);
+
+        if (currentProg < 25) {
+          setProcessingStep(1);
+          setProcessingMessage('Connecting to YouTube servers and fetching video details...');
+        } else if (currentProg < 55) {
+          setProcessingStep(2);
+          setProcessingMessage('Extracting official timed transcripts & word-level timestamp alignments...');
+        } else if (currentProg < 85) {
+          setProcessingStep(3);
+          setProcessingMessage('Gemini AI: Analyzing viral retention hooks, emotional punches & scroll-stoppers...');
+        } else {
+          setProcessingStep(4);
+          setProcessingMessage('Smart Face Tracking: Calculating 9:16 vertical crop and bouncy karaoke subtitles...');
+        }
+      }, 350);
+
+      try {
+        // First fast pass: fetch metadata to show preview immediately
+        fetch('/api/youtube/details', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: source.url }),
+        })
+          .then((r) => r.json())
+          .then((data) => {
+            if (data.metadata) {
+              setProcessingTitle(data.metadata.title);
+              setProcessingChannel(data.metadata.author);
+              setProcessingThumbnail(data.metadata.thumbnail);
+            }
+          })
+          .catch(() => {});
+
+        // Main processing call
+        const response = await fetch('/api/youtube/process', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: source.url }),
+        });
+
+        if (progressTimer) clearInterval(progressTimer);
+
+        if (!response.ok) {
+          const errData = await response.json();
+          throw new Error(errData.error || 'Failed to process YouTube video');
+        }
+
+        const result = await response.json();
+        setProcessingProgress(100);
+        setProcessingStep(4);
+        setProcessingMessage('Viral clips generated successfully!');
+
+        setTimeout(() => {
+          setIsProcessing(false);
+          setIsRealYouTubeProcessing(false);
+          if (result.project && result.project.clips && result.project.clips.length > 0) {
+            setCurrentProject(result.project);
+            setSelectedClip(result.project.clips[0]);
+            setShowIngestionForm(false);
+            // Save clips to user account
+            result.project.clips.forEach((c: ClipSegment) => saveUserClip(c));
+            showNotification(
+              'success',
+              `🎉 Successfully processed "${result.project.title}"! ${result.project.clips.length} viral 9:16 clips generated with Gemini AI.`
+            );
+          }
+        }, 500);
+      } catch (err) {
+        if (progressTimer) clearInterval(progressTimer);
+        setIsProcessing(false);
+        setIsRealYouTubeProcessing(false);
+        console.error('Processing error:', err);
+        showNotification(
+          'error',
+          `Processing failed: ${(err as Error).message}. Please verify the YouTube link.`
+        );
+      }
+      return;
+    }
+
+    // Local file upload handling
+    setIsRealYouTubeProcessing(false);
+    setProcessingTitle(source.title);
+    setProcessingChannel(user?.name ? `${user.name} Upload` : 'Local Video Upload');
+    setProcessingThumbnail('');
     setProcessingMessage('Extracting 48kHz audio track for vocal isolation...');
 
-    // If user uploaded an actual file, create an object URL for it
     let localVideoUrl = '';
     if (source.file) {
       localVideoUrl = URL.createObjectURL(source.file);
@@ -86,7 +203,6 @@ function AppContent() {
           clearInterval(interval);
           setIsProcessing(false);
 
-          // Configure newly sliced project
           const baseClips = source.preset ? source.preset.clips : SAMPLE_PROJECTS[0].clips;
           const updatedClips: ClipSegment[] = baseClips.map((clip, idx) => ({
             ...clip,
@@ -98,7 +214,7 @@ function AppContent() {
           const newProj: ProjectSource = {
             id: `proj-${Date.now()}`,
             title: source.title || 'Repurposed Long-Form Stream',
-            channel: source.type === 'upload' ? `${user?.name || 'Local Creator'} Upload` : 'YouTube Stream',
+            channel: source.type === 'upload' ? `${user?.name || 'Creator'} Upload` : 'Repurposed Stream',
             sourceType: source.type === 'upload' ? 'upload' : 'youtube',
             sourceUrl: source.url || '',
             thumbnail:
@@ -111,8 +227,11 @@ function AppContent() {
 
           setCurrentProject(newProj);
           setShowIngestionForm(false);
-          // Associate newly created clips with current user account
           updatedClips.forEach((c) => saveUserClip(c));
+          showNotification(
+            'success',
+            `🎉 "${newProj.title}" sliced into ${updatedClips.length} vertical clips!`
+          );
           return 100;
         }
         return next;
@@ -123,6 +242,7 @@ function AppContent() {
   const handleSelectPreset = (preset: ProjectSource) => {
     setCurrentProject(preset);
     setShowIngestionForm(false);
+    showNotification('info', `Switched to "${preset.title}".`);
   };
 
   const handleEditClip = (clip: ClipSegment) => {
@@ -191,6 +311,26 @@ function AppContent() {
         currentClipTitle={selectedClip?.title}
       />
 
+      {/* Floating Notification Banner */}
+      {notification && (
+        <div className="fixed top-18 inset-x-0 z-50 flex justify-center px-4 pointer-events-none animate-in fade-in slide-in-from-top-4 duration-200">
+          <div
+            className={`pointer-events-auto flex items-center gap-3 rounded-xl px-4 py-2.5 text-xs font-semibold shadow-2xl backdrop-blur-md border ${
+              notification.type === 'success'
+                ? 'border-emerald-500/40 bg-zinc-900/95 text-emerald-300 shadow-emerald-950/40'
+                : notification.type === 'error'
+                ? 'border-rose-500/40 bg-zinc-900/95 text-rose-300 shadow-rose-950/40'
+                : 'border-purple-500/40 bg-zinc-900/95 text-purple-300 shadow-purple-950/40'
+            }`}
+          >
+            {notification.type === 'success' && <CheckCircle2 className="h-4 w-4 text-emerald-400" />}
+            {notification.type === 'error' && <AlertCircle className="h-4 w-4 text-rose-400" />}
+            {notification.type === 'info' && <Sparkles className="h-4 w-4 text-purple-400" />}
+            <span>{notification.message}</span>
+          </div>
+        </div>
+      )}
+
       {/* Main App Content */}
       <main className="flex-1">
         {/* VIEW 1: DASHBOARD VIEW */}
@@ -204,6 +344,10 @@ function AppContent() {
                     currentStep={processingStep}
                     progress={processingProgress}
                     statusMessage={processingMessage}
+                    videoTitle={processingTitle}
+                    videoChannel={processingChannel}
+                    videoThumbnail={processingThumbnail}
+                    isRealYouTube={isRealYouTubeProcessing}
                   />
                 ) : (
                   <div className="relative">
@@ -236,7 +380,7 @@ function AppContent() {
           </div>
         )}
 
-        {/* VIEW 2: 9:16 VERTICAL EDITOR WORKSPACE */}
+        {/* VIEW 2: SPLIT-SCREEN 9:16 EDITOR WORKSPACE */}
         {activeView === 'editor' && selectedClip && (
           <ClipEditor
             clip={selectedClip}
@@ -246,7 +390,7 @@ function AppContent() {
         )}
       </main>
 
-      {/* High-Resolution Export Modal with Social Publishing */}
+      {/* Export Modal */}
       <ExportModal
         isOpen={isExportModalOpen}
         onClose={() => setIsExportModalOpen(false)}
@@ -255,7 +399,7 @@ function AppContent() {
         brandingConfig={exportBrandingConfig}
       />
 
-      {/* Multi-Clip Merge Sequence Modal */}
+      {/* Multi-Clip Merge Modal */}
       <MergeModal
         isOpen={isMergeModalOpen}
         onClose={() => setIsMergeModalOpen(false)}
@@ -264,16 +408,16 @@ function AppContent() {
         onExportMerged={handleExportMerged}
       />
 
-      {/* User Authentication & Account Profile Modal */}
-      <AuthModal
-        isOpen={isAuthModalOpen}
-        onClose={() => setIsAuthModalOpen(false)}
-      />
-
-      {/* Transparent Opus Clip Comparison Modal */}
+      {/* Opus Clip Feature Comparison Modal */}
       <ComparisonModal
         isOpen={isComparisonModalOpen}
         onClose={() => setIsComparisonModalOpen(false)}
+      />
+
+      {/* User Authentication & Account Modal */}
+      <AuthModal
+        isOpen={isAuthModalOpen}
+        onClose={() => setIsAuthModalOpen(false)}
       />
     </div>
   );

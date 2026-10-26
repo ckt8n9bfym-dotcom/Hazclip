@@ -23,6 +23,7 @@ import {
   Layers,
   ChevronRight,
   Eye,
+  Youtube,
 } from 'lucide-react';
 import {
   ClipSegment,
@@ -62,6 +63,7 @@ export const ClipEditor: React.FC<ClipEditorProps> = ({
   const [showFaceBox, setShowFaceBox] = useState(true);
   const [faceCoords, setFaceCoords] = useState(clip.faceTrackingCoordinates);
   const [isDraggingFace, setIsDraggingFace] = useState(false);
+  const [playerViewMode, setPlayerViewMode] = useState<'vertical' | 'youtube'>('vertical');
   const previewBoxRef = useRef<HTMLDivElement>(null);
 
   // Active Tab
@@ -316,10 +318,62 @@ export const ClipEditor: React.FC<ClipEditorProps> = ({
             >
               <Eye className="h-3.5 w-3.5" />
             </button>
+
+            {clip.youtubeVideoId && (
+              <>
+                <div className="h-3 w-px bg-zinc-700 mx-1" />
+                <button
+                  onClick={() => setPlayerViewMode(playerViewMode === 'vertical' ? 'youtube' : 'vertical')}
+                  className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
+                    playerViewMode === 'youtube'
+                      ? 'bg-red-600 text-white shadow-md shadow-red-600/30'
+                      : 'text-red-400 hover:text-white bg-red-500/10 border border-red-500/20'
+                  }`}
+                  title="Toggle original YouTube stream playback"
+                >
+                  <Youtube className="h-3 w-3" />
+                  <span>{playerViewMode === 'youtube' ? 'YouTube View' : 'Watch Source'}</span>
+                </button>
+              </>
+            )}
           </div>
 
           {/* 9:16 Frame Container */}
           <div className="relative aspect-[9/16] h-full max-h-[580px] w-auto rounded-2xl overflow-hidden border-2 border-zinc-800 bg-black shadow-2xl shadow-purple-950/20 group">
+            {playerViewMode === 'youtube' && clip.youtubeVideoId ? (
+              <div className="h-full w-full flex flex-col justify-between bg-zinc-950 p-4">
+                <div className="flex items-center justify-between border-b border-zinc-800 pb-2">
+                  <span className="flex items-center gap-1.5 text-xs font-bold text-red-400">
+                    <Youtube className="h-4 w-4 text-red-500" />
+                    Source YouTube Video
+                  </span>
+                  <span className="text-[11px] font-mono text-zinc-400 bg-zinc-900 px-2 py-0.5 rounded">
+                    {formatTimestamp(clip.startTime)} - {formatTimestamp(clip.endTime)}
+                  </span>
+                </div>
+
+                <div className="relative my-auto w-full aspect-video rounded-xl overflow-hidden border border-zinc-800 shadow-2xl">
+                  <iframe
+                    src={`https://www.youtube-nocookie.com/embed/${clip.youtubeVideoId}?start=${Math.floor(clip.startTime)}&end=${Math.ceil(clip.endTime)}&autoplay=1&enablejsapi=1`}
+                    title="Original YouTube Segment"
+                    className="h-full w-full"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  />
+                </div>
+
+                <div className="pt-2 text-center">
+                  <button
+                    onClick={() => setPlayerViewMode('vertical')}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-purple-600 to-indigo-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-lg shadow-purple-600/30 hover:from-purple-500 hover:to-indigo-500 transition-all"
+                  >
+                    <Scan className="h-3.5 w-3.5" />
+                    <span>Return to 9:16 Vertical Preview</span>
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
             {/* HTML5 Video Element */}
             <video
               ref={videoRef}
@@ -440,6 +494,8 @@ export const ClipEditor: React.FC<ClipEditorProps> = ({
                 0 Watermark
               </span>
             </div>
+            </>
+            )}
           </div>
 
           {/* Timeline & Scrubber Bar with Manual Trim Controls */}

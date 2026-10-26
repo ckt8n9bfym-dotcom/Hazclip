@@ -3,15 +3,13 @@ import {
   UploadCloud,
   Link2,
   Sparkles,
-  Play,
-  Film,
   Zap,
-  ShieldCheck,
   Check,
-  Clock,
-  ArrowRight,
   FileVideo,
   Layers,
+  Youtube,
+  AlertCircle,
+  Loader2,
 } from 'lucide-react';
 import { SAMPLE_PROJECTS, ProjectSource } from '../data/mockProjects';
 
@@ -27,6 +25,29 @@ interface DashboardHubProps {
   onSelectExistingPreset: (preset: ProjectSource) => void;
 }
 
+const SAMPLE_YOUTUBE_LINKS = [
+  {
+    label: 'Rick Astley - Never Gonna Give You Up',
+    url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    tag: 'Official Video / Captions',
+  },
+  {
+    label: 'Steve Jobs - Stanford 2005 Speech',
+    url: 'https://www.youtube.com/watch?v=UF8uR6Z6KLc',
+    tag: 'Classic Keynote',
+  },
+  {
+    label: 'Alex Hormozi - High Ticket Scaling',
+    url: 'https://www.youtube.com/watch?v=1-SJGQ2HLp8',
+    tag: 'Business Podcast',
+  },
+  {
+    label: 'Veritasium - The Future of AI',
+    url: 'https://www.youtube.com/watch?v=aircAruvnKk',
+    tag: 'Tech Science',
+  },
+];
+
 export const DashboardHub: React.FC<DashboardHubProps> = ({
   onStartProcessing,
   isProcessing,
@@ -37,6 +58,14 @@ export const DashboardHub: React.FC<DashboardHubProps> = ({
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [urlError, setUrlError] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const isYouTubeUrl =
+    Boolean(urlInput.trim()) &&
+    Boolean(
+      urlInput.match(
+        /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?|shorts|live)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/
+      ) || /^[a-zA-Z0-9_-]{11}$/.test(urlInput.trim())
+    );
 
   const handleFileDrop = (e: React.DragEvent) => {
     e.preventDefault();
@@ -70,28 +99,28 @@ export const DashboardHub: React.FC<DashboardHubProps> = ({
 
   const handleUrlSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!urlInput.trim()) {
-      setUrlError('Please paste a valid video URL');
+    const cleanUrl = urlInput.trim();
+    if (!cleanUrl) {
+      setUrlError('Please paste a YouTube URL (e.g. https://www.youtube.com/watch?v=...)');
       return;
     }
+
     setUrlError('');
-
-    // Determine sample mapping or generic YouTube URL
-    const isHormozi = urlInput.toLowerCase().includes('hormozi') || urlInput.includes('100m');
-    const isAi = urlInput.toLowerCase().includes('ai') || urlInput.toLowerCase().includes('ilya') || urlInput.toLowerCase().includes('lex');
-
-    let matchedPreset = SAMPLE_PROJECTS[0];
-    if (isAi) {
-      matchedPreset = SAMPLE_PROJECTS[1];
-    }
 
     onStartProcessing({
       type: 'youtube',
-      title: urlInput.includes('youtube')
-        ? 'AI Breakdown: Repurposed Long-Form Stream'
-        : matchedPreset.title,
-      url: urlInput,
-      preset: matchedPreset,
+      title: 'YouTube Stream',
+      url: cleanUrl,
+    });
+  };
+
+  const handleQuickPaste = (sampleUrl: string) => {
+    setUrlInput(sampleUrl);
+    setUrlError('');
+    onStartProcessing({
+      type: 'youtube',
+      title: 'YouTube Stream',
+      url: sampleUrl,
     });
   };
 
@@ -112,8 +141,9 @@ export const DashboardHub: React.FC<DashboardHubProps> = ({
         </h1>
 
         <p className="text-sm sm:text-base text-zinc-400 max-w-2xl mx-auto">
-          Auto-crop face-tracking, AI-curated viral hooks, and dynamic karaoke subtitles.
-          Export crisp 1080p and 4K clips with <strong className="text-emerald-400">ZERO watermarks</strong>.
+          Paste any YouTube URL or drop a video file. Real transcripts are extracted, analyzed by
+          Gemini AI to detect viral hooks, and auto-cropped to 9:16 vertical clips with{' '}
+          <strong className="text-emerald-400">ZERO watermarks</strong>.
         </p>
 
         {/* Feature Pills */}
@@ -124,11 +154,11 @@ export const DashboardHub: React.FC<DashboardHubProps> = ({
           </div>
           <div className="flex items-center gap-1.5 bg-zinc-900/60 border border-zinc-800 rounded-md px-2.5 py-1">
             <Check className="h-3.5 w-3.5 text-purple-400" />
-            <span>AI Face Tracking 9:16</span>
+            <span>Real YouTube Transcripts</span>
           </div>
           <div className="flex items-center gap-1.5 bg-zinc-900/60 border border-zinc-800 rounded-md px-2.5 py-1">
             <Check className="h-3.5 w-3.5 text-indigo-400" />
-            <span>Hormozi Bouncy Captions</span>
+            <span>Gemini AI Viral Scoring</span>
           </div>
           <div className="flex items-center gap-1.5 bg-zinc-900/60 border border-zinc-800 rounded-md px-2.5 py-1">
             <Check className="h-3.5 w-3.5 text-cyan-400" />
@@ -142,23 +172,31 @@ export const DashboardHub: React.FC<DashboardHubProps> = ({
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4 sm:p-6 backdrop-blur-xl shadow-2xl">
           {/* YouTube / Link input */}
           <form onSubmit={handleUrlSubmit} className="space-y-4">
-            <label htmlFor="video-url-input" className="block text-xs font-semibold text-zinc-300">
-              Paste Video URL (YouTube, Vimeo, Podcast Link)
-            </label>
+            <div className="flex items-center justify-between">
+              <label htmlFor="video-url-input" className="block text-xs font-semibold text-zinc-300">
+                Paste YouTube Video or Shorts URL
+              </label>
+              {isYouTubeUrl && (
+                <span className="flex items-center gap-1 text-[11px] font-semibold text-emerald-400">
+                  <Check className="h-3 w-3" /> Valid YouTube Video detected
+                </span>
+              )}
+            </div>
+
             <div className="flex flex-col sm:flex-row gap-2.5">
               <div className="relative flex-1">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-zinc-500">
-                  <Link2 className="h-4 w-4" />
+                  <Youtube className={`h-4 w-4 ${isYouTubeUrl ? 'text-red-500' : 'text-zinc-500'}`} />
                 </div>
                 <input
                   id="video-url-input"
-                  type="url"
+                  type="text"
                   value={urlInput}
                   onChange={(e) => {
                     setUrlInput(e.target.value);
                     if (urlError) setUrlError('');
                   }}
-                  placeholder="https://www.youtube.com/watch?v=..."
+                  placeholder="https://www.youtube.com/watch?v=dQw4w9WgXcQ or youtu.be/..."
                   className="w-full rounded-xl border border-zinc-800 bg-zinc-950/80 pl-10 pr-4 py-3 text-sm text-white placeholder-zinc-500 focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500 transition-colors"
                   disabled={isProcessing}
                 />
@@ -169,11 +207,48 @@ export const DashboardHub: React.FC<DashboardHubProps> = ({
                 disabled={isProcessing}
                 className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-purple-600/20 hover:from-purple-500 hover:to-indigo-500 transition-all disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap active:scale-95"
               >
-                <Zap className="h-4 w-4 text-yellow-300" />
-                <span>Get Viral Clips</span>
+                {isProcessing ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin text-purple-200" />
+                    <span>Processing with AI...</span>
+                  </>
+                ) : (
+                  <>
+                    <Zap className="h-4 w-4 text-yellow-300" />
+                    <span>Get Viral Clips</span>
+                  </>
+                )}
               </button>
             </div>
-            {urlError && <p className="text-xs text-rose-400">{urlError}</p>}
+
+            {urlError && (
+              <div className="flex items-center gap-1.5 text-xs text-rose-400 pt-1">
+                <AlertCircle className="h-3.5 w-3.5" />
+                <span>{urlError}</span>
+              </div>
+            )}
+
+            {/* Quick Test Links */}
+            <div className="pt-2">
+              <span className="text-[11px] font-medium text-zinc-500 mr-2">Try Real YouTube Links:</span>
+              <div className="flex flex-wrap gap-1.5 mt-1.5">
+                {SAMPLE_YOUTUBE_LINKS.map((sample, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    disabled={isProcessing}
+                    onClick={() => handleQuickPaste(sample.url)}
+                    className="flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950/60 px-2.5 py-1 text-xs text-zinc-400 hover:border-purple-500/50 hover:bg-purple-500/10 hover:text-white transition-all disabled:opacity-50"
+                  >
+                    <Youtube className="h-3 w-3 text-red-400" />
+                    <span className="font-medium truncate max-w-[170px] sm:max-w-none">{sample.label}</span>
+                    <span className="text-[10px] text-purple-400/80 bg-purple-500/10 px-1 rounded">
+                      {sample.tag}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
           </form>
 
           {/* Divider */}
@@ -219,70 +294,48 @@ export const DashboardHub: React.FC<DashboardHubProps> = ({
             </p>
           </div>
         </div>
-      </div>
 
-      {/* Pre-loaded Sample Projects for Instant Testing */}
-      <div className="max-w-4xl mx-auto">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h3 className="text-sm font-bold text-white flex items-center gap-2">
-              <Film className="h-4 w-4 text-purple-400" />
-              <span>Or Explore Pre-Generated Viral Projects</span>
-            </h3>
-            <p className="text-xs text-zinc-400">
-              Instant access with full 9:16 vertical clips, word-synced transcripts, and face tracking ready to edit
-            </p>
+        {/* Pre-loaded Sample Projects switcher */}
+        <div className="mt-8">
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <Layers className="h-4 w-4 text-purple-400" />
+              <h3 className="text-sm font-bold text-white">Pre-Loaded Masterclass Demonstrations</h3>
+            </div>
+            <span className="text-xs text-zinc-500">Explore instant 9:16 clips without waiting</span>
           </div>
-        </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {SAMPLE_PROJECTS.map((proj) => (
-            <div
-              key={proj.id}
-              className="group relative flex flex-col justify-between overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 transition-all hover:border-purple-500/50 hover:bg-zinc-900/90 hover:shadow-xl hover:shadow-purple-950/30"
-            >
-              <div className="flex gap-4">
-                <div className="relative h-20 w-32 flex-shrink-0 overflow-hidden rounded-lg bg-zinc-800">
-                  <img
-                    src={proj.thumbnail}
-                    alt={proj.title}
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
-                  <div className="absolute bottom-1 right-1 rounded bg-black/80 px-1 py-0.5 text-[10px] font-medium text-white flex items-center gap-1">
-                    <Clock className="h-2.5 w-2.5" />
-                    <span>62 min</span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {SAMPLE_PROJECTS.map((proj) => (
+              <div
+                key={proj.id}
+                onClick={() => onSelectExistingPreset(proj)}
+                className="group cursor-pointer rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-3.5 hover:border-purple-500/50 hover:bg-zinc-900/80 transition-all flex items-center gap-3.5"
+              >
+                <img
+                  src={proj.thumbnail}
+                  alt={proj.title}
+                  className="h-14 w-20 rounded-lg object-cover border border-zinc-800 group-hover:scale-105 transition-transform"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 text-[11px] text-zinc-400">
+                    <span className="font-semibold text-purple-400">{proj.channel}</span>
+                    <span>•</span>
+                    <span>{proj.clips.length} Clips ready</span>
                   </div>
-                </div>
-
-                <div className="flex-1 min-w-0">
-                  <span className="inline-block rounded bg-purple-500/10 px-2 py-0.5 text-[10px] font-semibold text-purple-300 border border-purple-500/20 mb-1">
-                    {proj.clips.length} Viral Shorts Ready
-                  </span>
-                  <h4 className="text-xs font-bold text-white line-clamp-2 group-hover:text-purple-300 transition-colors">
+                  <h4 className="text-xs font-bold text-white truncate mt-0.5 group-hover:text-purple-300 transition-colors">
                     {proj.title}
                   </h4>
-                  <p className="text-[11px] text-zinc-400 mt-1">{proj.channel}</p>
+                  <div className="flex items-center gap-2 mt-1.5 text-[10px] text-zinc-500">
+                    <span className="bg-emerald-500/10 text-emerald-400 px-1.5 py-0.5 rounded border border-emerald-500/20 font-semibold">
+                      0 Watermark
+                    </span>
+                    <span>Avg Viral Score: 92</span>
+                  </div>
                 </div>
               </div>
-
-              <div className="mt-4 pt-3 border-t border-zinc-800/80 flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-[11px] text-emerald-400 font-semibold">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  <span>Avg Viral Score: 93/100</span>
-                </div>
-
-                <button
-                  onClick={() => onSelectExistingPreset(proj)}
-                  className="flex items-center gap-1 text-xs font-bold text-purple-400 hover:text-purple-300 transition-colors"
-                  aria-label={`Open ${proj.title} project`}
-                >
-                  <span>View Clips</span>
-                  <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-1 transition-transform" />
-                </button>
-              </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       </div>
     </div>

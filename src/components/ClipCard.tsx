@@ -12,6 +12,7 @@ import {
   VolumeX,
   Share2,
   Check,
+  Youtube,
 } from 'lucide-react';
 import { ClipSegment, getScoreCategory, formatTimestamp, generateSocialSharePayload } from '../utils/clipEngine';
 
@@ -197,14 +198,22 @@ export const ClipCard: React.FC<ClipCardProps> = ({
       {/* Card Info Section */}
       <div className="flex flex-1 flex-col justify-between p-4 space-y-3">
         <div>
-          {/* Timestamp range & category */}
+          {/* Timestamp range, category & source */}
           <div className="flex items-center justify-between text-[11px] text-zinc-400">
             <span className="font-mono text-zinc-400">
               {formatTimestamp(clip.startTime)} - {formatTimestamp(clip.endTime)}
             </span>
-            <span className="rounded bg-zinc-800 px-2 py-0.5 font-medium text-zinc-300">
-              {clip.category}
-            </span>
+            <div className="flex items-center gap-1.5">
+              {clip.youtubeVideoId && (
+                <span className="flex items-center gap-1 rounded bg-red-500/10 border border-red-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-red-400">
+                  <Youtube className="h-2.5 w-2.5 text-red-500" />
+                  YouTube
+                </span>
+              )}
+              <span className="rounded bg-zinc-800 px-2 py-0.5 font-medium text-zinc-300">
+                {clip.category}
+              </span>
+            </div>
           </div>
 
           {/* Clip Title */}

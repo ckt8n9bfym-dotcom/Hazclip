@@ -26,6 +26,7 @@ export interface ClipSegment {
     height: number; // percentage height
   };
   words: TranscriptWord[];
+  youtubeVideoId?: string;
 }
 
 export type CaptionPreset = 'hormozi' | 'classic' | 'neon' | 'minimalist';
